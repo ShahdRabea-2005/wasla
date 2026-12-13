@@ -25,7 +25,7 @@
 | علاء | `lib/features/alaa/` | ٢٫٩ طلباتي · ٢٫١١ مركز الإشعارات · ٢٫١٢ حسابي | `feature/alaa/<اسم الشاشة>` |
 | بسنت | `lib/features/basant/` | ٢٫١٣ تعديل البيانات · ٢٫١٤ تقييماتي · ٢٫١٧ تأكيد تسجيل الخروج | `feature/basant/<اسم الشاشة>` |
 | براء | `lib/features/baraa/` | ٣٫١ الرئيسية (كابتن) · ٣٫٢ تقديم عرض سعر · ٣٫٣ تأكيد إرسال العرض | `feature/baraa/<اسم الشاشة>` |
-| أحمد علاء | `lib/features/ahmed_alaa/` | ٣٫٤ عروضي · ٣٫٥ رحلاتي · ٣٫٧ تقييم العميل | `feature/ahmed_alaa/<اسم الشاشة>` |
+| أحمد علاء | `lib/features/ahmed/` | ٣٫٤ عروضي · ٣٫٥ رحلاتي · ٣٫٧ تقييم العميل | `feature/ahmed/<اسم الشاشة>` |
 | شهد | `lib/features/shahd/` | ٣٫٨ إشعارات الكابتن · ٣٫٩ حساب الكابتن · ٣٫١٠ بيانات العربية والتوثيق | `feature/shahd/<اسم الشاشة>` |
 
 كل شاشة ليها فولدر لوحدها جوه فولدر المالك، وفيه ملفين:
@@ -64,9 +64,9 @@ lib/features/ziad/login/
 | ٣٫١ | الرئيسية (كابتن) | `lib/features/baraa/captain_home/` | `/captain/home` |
 | ٣٫٢ | تقديم عرض سعر | `lib/features/baraa/submit_offer/` | `/captain/offer` |
 | ٣٫٣ | تأكيد إرسال العرض | `lib/features/baraa/offer_sent/` | `/captain/offer-sent` |
-| ٣٫٤ | عروضي | `lib/features/ahmed_alaa/captain_my_offers/` | `/captain/offers` |
-| ٣٫٥ | رحلاتي | `lib/features/ahmed_alaa/captain_trips/` | `/captain/trips` |
-| ٣٫٧ | تقييم العميل | `lib/features/ahmed_alaa/rate_client/` | `/captain/rate` |
+| ٣٫٤ | عروضي | `lib/features/ahmed/captain_my_offers/` | `/captain/offers` |
+| ٣٫٥ | رحلاتي | `lib/features/ahmed/captain_trips/` | `/captain/trips` |
+| ٣٫٧ | تقييم العميل | `lib/features/ahmed/rate_client/` | `/captain/rate` |
 | ٣٫٨ | إشعارات الكابتن | `lib/features/shahd/captain_notifications/` | `/captain/notifications` |
 | ٣٫٩ | حساب الكابتن | `lib/features/shahd/captain_account/` | `/captain/account` |
 | ٣٫١٠ | بيانات العربية والتوثيق | `lib/features/shahd/vehicle_docs/` | `/captain/vehicle` |
@@ -165,7 +165,7 @@ lib/
     ├── alaa/
     ├── basant/
     ├── baraa/
-    ├── ahmed_alaa/
+    ├── ahmed/
     └── shahd/
 ```
 
@@ -194,7 +194,9 @@ void initState() {
 }
 
 Future<void> _accept(Offer offer) async {
-  await AppRepositories.offers.accept(offer.id);
+  AppRepositories.offers.update(
+    offer.copyWith(status: OfferStatus.accepted),
+  );
   setState(() => _offers = AppRepositories.offers.forRequest('r1'));
 }
 ```
