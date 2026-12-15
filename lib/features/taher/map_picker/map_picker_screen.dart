@@ -6,18 +6,12 @@ import 'widgets/map_picker_content.dart';
 /// ٢٫٣ — اختيار الموقع على الخريطة · عميل
 /// المالك: طاهر · الفرع: feature/taher/map_picker
 ///
-/// المكوّنات المطلوبة من التصميم:
-/// - خريطة
-/// - دبوس
-/// - بحث
-/// - زر موقعي
-/// - زر التأكيد
+/// الشاشة بتفتح مرتين من فورم الطلب: مرة لمكان التحميل ومرة للوجهة
+/// (زي ما ملاحظات التصميم بتقول: التحميل أولًا ثم الوجهة).
 ///
-/// ملاحظات التصميم:
-/// - التحميل أولًا ثم الوجهة. شكل الخريطة توضيحي.
-///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/map_picker_content.dart — ده ملفك إنت، غيّره براحتك.
+/// جسم الشاشة في widgets/map_picker_content.dart: بحث فوق + خريطة توضيحية
+/// بدبوس في النص + زر موقعي + كارت العنوان + زر التأكيد. الخريطة توضيحية
+/// لأن المشروع مفيهوش حزمة خرائط زي ما الـ README بيحدد.
 class MapPickerScreen extends StatelessWidget {
   const MapPickerScreen({super.key});
 
@@ -28,6 +22,7 @@ class MapPickerScreen extends StatelessWidget {
       subtitle: '٢٫٣ · عميل',
       showBack: true,
       showBell: false,
+      scroll: false,
       child: MapPickerScreenContent(),
     );
   }
