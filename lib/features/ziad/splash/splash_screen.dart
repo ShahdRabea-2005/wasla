@@ -6,23 +6,16 @@ import 'widgets/splash_content.dart';
 /// ١٫١ — الشاشة الافتتاحية · الكل
 /// المالك: زياد · الفرع: feature/ziad/splash
 ///
-/// المكوّنات المطلوبة من التصميم:
-/// - شعار وصلة (الشاحنة + الكلمة)
-/// - خلفية Navy
-///
-/// ملاحظات التصميم:
-/// - شريط تحميل ٥ ثواني، وبعدها اضغط للمتابعة لاختيار نوع الحساب.
-///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/splash_content.dart — ده ملفك إنت، غيّره براحتك.
+/// خلفية Navy بملء الشاشة. الشريط بيعدّي ٥ ثواني وبعدها «اضغط للمتابعة»
+/// بيفتح اختيار نوع الحساب — التنقل كله في widgets/splash_content.dart.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: SafeArea(child: Center(child: SplashContent())),
+      backgroundColor: AppColors.navy,
+      body: SafeArea(child: SplashContent()),
     );
   }
 }
