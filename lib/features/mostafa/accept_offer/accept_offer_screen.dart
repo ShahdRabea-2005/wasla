@@ -4,14 +4,14 @@ import '../../../core/widgets/w_screen.dart';
 import 'widgets/accept_offer_content.dart';
 
 /// ٢٫٦ — تأكيد قبول العرض · عميل
-/// المالك: مصطفى · الفرع: feature/mostafa/accept_offer
+/// المالك: مصطفى · الفرع: feature/mostafa/client_screens
 ///
 /// المكوّنات المطلوبة من التصميم:
 /// - ورقة تأكيد
 /// - ملخص الكابتن والسعر
 ///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/accept_offer_content.dart — ده ملفك إنت، غيّره براحتك.
+/// جسم الشاشة في
+/// widgets/accept_offer_content.dart
 class AcceptOfferScreen extends StatelessWidget {
   const AcceptOfferScreen({super.key});
 

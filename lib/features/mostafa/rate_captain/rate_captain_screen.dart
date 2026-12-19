@@ -4,7 +4,7 @@ import '../../../core/widgets/w_screen.dart';
 import 'widgets/rate_captain_content.dart';
 
 /// ٢٫٨ — تقييم الكابتن · عميل
-/// المالك: مصطفى · الفرع: feature/mostafa/rate_captain
+/// المالك: مصطفى · الفرع: feature/mostafa/client_screens
 ///
 /// المكوّنات المطلوبة من التصميم:
 /// - نجوم
@@ -15,8 +15,8 @@ import 'widgets/rate_captain_content.dart';
 /// ملاحظات التصميم:
 /// - نافذة التقييم وظهور التعليق للعامة غير محددين.
 ///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/rate_captain_content.dart — ده ملفك إنت، غيّره براحتك.
+/// جسم الشاشة في
+/// widgets/rate_captain_content.dart
 class RateCaptainScreen extends StatelessWidget {
   const RateCaptainScreen({super.key});
 

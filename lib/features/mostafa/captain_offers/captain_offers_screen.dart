@@ -4,7 +4,7 @@ import '../../../core/widgets/w_screen.dart';
 import 'widgets/captain_offers_content.dart';
 
 /// ٢٫٥ — عروض الكباتن · عميل
-/// المالك: مصطفى · الفرع: feature/mostafa/captain_offers
+/// المالك: مصطفى · الفرع: feature/mostafa/client_screens
 ///
 /// المكوّنات المطلوبة من التصميم:
 /// - كارت عرض
@@ -15,8 +15,8 @@ import 'widgets/captain_offers_content.dart';
 /// ملاحظات التصميم:
 /// - رفض عرض أو مدة بقاء الطلب مفتوحًا غير محدد.
 ///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/captain_offers_content.dart — ده ملفك إنت، غيّره براحتك.
+/// جسم الشاشة في
+/// widgets/captain_offers_content.dart
 class OffersScreen extends StatelessWidget {
   const OffersScreen({super.key});
 
