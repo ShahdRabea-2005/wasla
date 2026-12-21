@@ -41,9 +41,12 @@ class AppRouter {
   const AppRouter._();
 
   /// الراوتر اللي التطبيق بيشتغل بيه.
-  static final GoRouter router = createRouter(
-    initialLocation: AppRoutes.clientEdit,
-  );
+  ///
+  /// ⚠️ إصلاح من زياد (بالتنسيق مع شهد): السطر ده كان متسيب على
+  /// `clientEdit` بالغلط في commit 5058578 فالتطبيق كان بيفتح على «تعديل
+  /// البيانات» بدل الشاشة الافتتاحية. رجّعناه للأساس: الافتتاحية `/` أول
+  /// ما التطبيق يفتح — زي ما الاختبارات والـ README متفقين.
+  static final GoRouter router = createRouter();
 
   /// بنستخدمها في الاختبارات: كل شاشة تتفتح لوحدها.
   static GoRouter createRouter({String initialLocation = AppRoutes.splash}) {
