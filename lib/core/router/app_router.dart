@@ -41,9 +41,10 @@ class AppRouter {
   const AppRouter._();
 
   /// الراوتر اللي التطبيق بيشتغل بيه.
-static final GoRouter router = createRouter(
-  initialLocation: AppRoutes.clientEdit,
-);
+  static final GoRouter router = createRouter(
+    initialLocation: AppRoutes.clientEdit,
+  );
+
   /// بنستخدمها في الاختبارات: كل شاشة تتفتح لوحدها.
   static GoRouter createRouter({String initialLocation = AppRoutes.splash}) {
     return GoRouter(
