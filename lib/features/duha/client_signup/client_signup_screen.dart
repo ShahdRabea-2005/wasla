@@ -1,32 +1,55 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
+import '../../../core/nav/app_nav.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/widgets/w_screen.dart';
 import 'widgets/client_signup_content.dart';
 
-/// ١٫٨ — تسجيل مستخدم · عميل
-/// المالك: ضحى · الفرع: feature/duha/client_signup
-///
-/// المكوّنات المطلوبة من التصميم:
-/// - الاسم
-/// - الموبايل
-/// - كلمة السر
-///
-/// ملاحظات التصميم:
-/// - هل فيه OTP عند تسجيل العميل؟ محتاج قرار.
-///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/client_signup_content.dart — ده ملفك إنت، غيّره براحتك.
 class ClientSignupScreen extends StatelessWidget {
-  const ClientSignupScreen({super.key});
+  const ClientSignupScreen({super.key, this.onSubmitted});
+
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
-    return const WScreen(
-      title: 'تسجيل مستخدم',
-      subtitle: '١٫٨ · عميل',
-      showBack: true,
-      showBell: false,
-      child: ClientSignupScreenContent(),
+    return Scaffold(
+      body: WScreen(
+        title: 'تسجيل مستخدم',
+        scroll: false,
+        showBack: false,
+        child: ClientSignupContent(
+          onSubmit: (draft) async {
+            final dynamic data = draft;
+            final String name = (data.name as String?)?.trim() ?? '';
+            final String phone = (data.phone as String?)?.trim() ?? '';
+            final String address = (data.address as String?)?.trim() ?? '';
+            final String email = (data.email as String?)?.trim() ?? '';
+
+            if (Hive.isBoxOpen('client_box')) {
+              await Hive.box('client_box').putAll({
+                'name': name,
+                'phone': phone,
+                'address': address,
+                'email': email,
+                'role': 'client',
+                'is_logged_in': true,
+              });
+            }
+
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('تم إنشاء الحساب بنجاح')),
+            );
+
+            if (onSubmitted != null) {
+              onSubmitted!();
+            } else {
+              AppNav.replaceAll(context, AppRoutes.clientHome);
+            }
+          },
+        ),
+      ),
     );
   }
 }

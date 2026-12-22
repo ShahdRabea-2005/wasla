@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../../../core/nav/app_nav.dart';
 import '../../../../core/router/app_routes.dart';
@@ -10,18 +11,38 @@ import '../../../../core/widgets/w_button.dart';
 import '../../../../core/widgets/w_card.dart';
 import '../../../../core/widgets/w_empty_state.dart';
 import '../../../../core/widgets/w_icon.dart';
+import '../../../../core/widgets/w_screen.dart';
 import '../../../../core/widgets/w_tag.dart';
 import '../../../../data/models/captain.dart';
+import '../../../../data/models/geo_point.dart';
 import '../../../../data/models/transport_request.dart';
 import '../../../../data/models/trip.dart';
+import '../../../../data/models/vehicle_type.dart';
 import '../../../../data/repositories/app_repositories.dart';
 import '../../shared/offer_draft.dart';
 
+/// شاشة «الرئيسية · كابتن» مع شريط التنقل السفلي.
+class CaptainHomeScreen extends StatelessWidget {
+  const CaptainHomeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.sand,
+      body: const WScreen(
+        title: 'الرئيسية',
+        subtitle: '٣٫١ · كابتن',
+        showBack: false,
+        showBell: false,
+        child: CaptainHomeScreenContent(),
+      ),
+      bottomNavigationBar: const CaptainBottomNavBar(currentIndex: 0),
+    );
+  }
+}
+
 /// جسم شاشة «الرئيسية · كابتن»: الترحيب وعدد الإشعارات، حالة استقبال
 /// الطلبات، كارت «تم الاتفاق»، وقايمة الطلبات المتاحة مع زر تقديم عرض.
-///
-/// كل البيانات بتتقري من `AppRepositories` في `initState` (زي ما الـ README
-/// بيحدد) والحالة كلها بـ `setState` بس — بدون Cubit أو Provider أو GetX.
 class CaptainHomeScreenContent extends StatefulWidget {
   const CaptainHomeScreenContent({super.key});
 
@@ -35,8 +56,6 @@ class _CaptainHomeScreenContentState extends State<CaptainHomeScreenContent> {
   int _unreadNotifications = 0;
   Trip? _agreedTrip;
   List<TransportRequest> _requests = const <TransportRequest>[];
-
-  /// رسالة عربية لو قراية البيانات المحلية فشلت (بدون تفاصيل تقنية).
   String? _readError;
 
   @override
@@ -45,8 +64,6 @@ class _CaptainHomeScreenContentState extends State<CaptainHomeScreenContent> {
     _read();
   }
 
-  /// قراية واحدة لكل بيانات الشاشة من المستودعات الموجودة. المستودعات
-  /// متزامنة فوق Hive فبيتم القراية قبل أول build — نفس نمط شاشات المشروع.
   void _read() {
     try {
       final Captain? captain = AppRepositories.auth.captainProfile;
@@ -71,17 +88,105 @@ class _CaptainHomeScreenContentState extends State<CaptainHomeScreenContent> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_readError != null) {
-      return _ReadErrorView(message: _readError!, onRetry: _read);
+  String _readNameFromBox(Box<dynamic>? box) {
+    if (box == null) return '';
+    const List<String> keys = <String>[
+      'name',
+      'captain_name',
+      'full_name',
+      'user_name',
+    ];
+    for (final String key in keys) {
+      final dynamic raw = box.get(key);
+      if (raw is String && raw.trim().isNotEmpty) {
+        return raw.trim();
+      }
+      if (raw is Map) {
+        final dynamic nested = raw['name'] ?? raw['full_name'];
+        if (nested is String && nested.trim().isNotEmpty) {
+          return nested.trim();
+        }
+      }
+    }
+    return '';
+  }
+
+  String _resolveCaptainName(Box<dynamic>? captainBox) {
+    final String fromCaptainBox = _readNameFromBox(captainBox);
+    if (fromCaptainBox.isNotEmpty) return fromCaptainBox;
+
+    if (Hive.isBoxOpen('client_box')) {
+      final String fromClientBox =
+          _readNameFromBox(Hive.box<dynamic>('client_box'));
+      if (fromClientBox.isNotEmpty) return fromClientBox;
     }
 
+    final String fromRepo = (_captain?.name ?? '').trim();
+    if (fromRepo.isNotEmpty) return fromRepo;
+
+    return '';
+  }
+
+  List<TransportRequest> _mergeHiveRequests(
+    Box<dynamic> box,
+    List<TransportRequest> baseRequests,
+  ) {
+    final List<TransportRequest> merged = <TransportRequest>[...baseRequests];
+    final Set<String> knownIds = merged.map((r) => r.id).toSet();
+
+    final List<dynamic> rawEntries = <dynamic>[
+      ...?((box.get('requests') as List?) ?? const <dynamic>[]),
+      if (box.get('pending_request') != null) box.get('pending_request'),
+    ];
+
+    for (final dynamic item in rawEntries) {
+      if (item is! Map) continue;
+      final String status = (item['status'] ?? 'open').toString();
+      if (status.isNotEmpty && status != 'open') continue;
+
+      final String id = (item['id'] ?? '').toString();
+      if (id.isEmpty || knownIds.contains(id)) continue;
+
+      final String pickupText = (item['pickup'] ?? '').toString().trim();
+      final String dropoffText = (item['dropoff'] ?? '').toString().trim();
+      if (pickupText.isEmpty || dropoffText.isEmpty) continue;
+
+      final RequestKind kind =
+          item['kind'] == 'scheduled' ? RequestKind.scheduled : RequestKind.now;
+      final VehicleType vehicle =
+          item['vehicle'] == 'dababa' ? VehicleType.dababa : VehicleType.jumbo;
+      final DateTime when =
+          DateTime.tryParse((item['when'] ?? '').toString()) ?? DateTime.now();
+      final String note = (item['note'] ?? '').toString().trim();
+
+      merged.insert(
+        0,
+        TransportRequest(
+          id: id,
+          clientName: (item['client_name'] ?? '').toString(),
+          kind: kind,
+          vehicle: vehicle,
+          pickup: GeoPoint(text: pickupText, lat: 0, lng: 0, label: ''),
+          dropoff: GeoPoint(text: dropoffText, lat: 0, lng: 0, label: ''),
+          when: when,
+          note: note.isEmpty ? null : note,
+        ),
+      );
+      knownIds.add(id);
+    }
+
+    return merged;
+  }
+
+  Widget _buildContent(
+    List<TransportRequest> requests,
+    String captainName,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         _WelcomeHeader(
-          name: _captain?.name,
+          name: captainName,
           unread: _unreadNotifications,
           onBellTap: () => AppNav.push(context, AppRoutes.captainNotifications),
         ),
@@ -93,20 +198,86 @@ class _CaptainHomeScreenContentState extends State<CaptainHomeScreenContent> {
           const SizedBox(height: 14),
         ],
         _RequestsSection(
-          requests: _requests,
+          requests: requests,
           onOffer: _openSubmitOffer,
         ),
       ],
     );
   }
 
-  /// فتح شاشة تقديم عرض لطلب محدد: بنكتب الطلب في المسودة المشتركة
-  /// ([OfferDraft]) وبعدين بنفتح ٣٫٢ بالـ route الجاهز — الراوتر الحالي ما
-  /// بيدعمش تمرير بيانات في الـ route، ودي نفس آلية `RequestDraft` اللي
-  /// شاشات طاهر ماشية عليها.
+  @override
+  Widget build(BuildContext context) {
+    if (_readError != null) {
+      return _ReadErrorView(message: _readError!, onRetry: _read);
+    }
+
+    if (!Hive.isBoxOpen('captain_box')) {
+      return _buildContent(_requests, _resolveCaptainName(null));
+    }
+
+    return ValueListenableBuilder<Box<dynamic>>(
+      valueListenable: Hive.box<dynamic>('captain_box').listenable(),
+      builder: (context, box, _) {
+        return _buildContent(
+          _mergeHiveRequests(box, _requests),
+          _resolveCaptainName(box),
+        );
+      },
+    );
+  }
+
   void _openSubmitOffer(TransportRequest request) {
     OfferDraft.instance.setRequest(request);
     AppNav.push(context, AppRoutes.captainOffer);
+  }
+}
+
+/// شريط التنقل السفلي للكابتن.
+class CaptainBottomNavBar extends StatelessWidget {
+  const CaptainBottomNavBar({
+    super.key,
+    required this.currentIndex,
+  });
+
+  final int currentIndex;
+
+  void _onTap(BuildContext context, int index) {
+    if (index == currentIndex) return;
+    switch (index) {
+      case 0:
+        AppNav.go(context, AppRoutes.captainHome);
+      case 1:
+        AppNav.go(context, AppRoutes.captainOffers);
+      case 2:
+        AppNav.go(context, AppRoutes.captainAccount);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationBar(
+      backgroundColor: AppColors.white,
+      indicatorColor: AppColors.sky100,
+      selectedIndex: currentIndex,
+      onDestinationSelected: (int index) => _onTap(context, index),
+      destinations: const <NavigationDestination>[
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home),
+          label: 'الرئيسية',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.local_offer_outlined),
+          selectedIcon: Icon(Icons.local_offer),
+          label: 'عروضي',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline),
+          selectedIcon: Icon(Icons.person),
+          label: 'حسابي',
+        ),
+      ],
+    );
   }
 }
 
@@ -176,7 +347,6 @@ class _WelcomeHeader extends StatelessWidget {
     );
   }
 
-  /// صياغة عربية سليمة للعدد: إشعار / إشعارين / إشعارات.
   String _notificationsWord(int count) {
     if (count == 1) return 'إشعار جديد';
     if (count == 2) return 'إشعارين جداد';
@@ -235,7 +405,6 @@ class _BellButton extends StatelessWidget {
 }
 
 /// حالة استقبال الطلبات من حقل `online` بتاع الكابتن في البيانات المحلية.
-/// عرض بس — مفيش Toggle لأن مفيش عملية تغيير الحالة في الـ repository.
 class _AvailabilityCard extends StatelessWidget {
   const _AvailabilityCard({required this.online});
 
@@ -320,11 +489,10 @@ class _AgreementCard extends StatelessWidget {
     );
   }
 
-  /// «النهاردة ٩:٠٠ ص» / «بكرة ٩:٠٠ ص» / «١٢ ديسمبر ٩:٠٠ ص».
   String get _whenText => formatWhen(trip.when);
 }
 
-/// صف معلومة صغير بأيقونة ونص — بنستخدمه في كروت الرئيسية.
+/// صف معلومة صغير بأيقونة ونص.
 class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.icon, required this.text});
 
@@ -438,7 +606,7 @@ class _RequestCard extends StatelessWidget {
   }
 }
 
-/// شريحة نوع المركبة — نفس فكرة شريحة المركبة في شاشة طلب جديد.
+/// شريحة نوع المركبة.
 class _VehicleChip extends StatelessWidget {
   const _VehicleChip({required this.label});
 

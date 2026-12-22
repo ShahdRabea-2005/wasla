@@ -4,57 +4,113 @@ import 'package:go_router/go_router.dart';
 import '../router/app_routes.dart';
 import '../widgets/w_bottom_nav.dart';
 
-/// كل التنقّل من مكان واحد، عشان لو الـ routes اتغيّرت تتغيّر هنا بس.
-///
-/// ملاحظة: مفيش شاشة بتستدعي `Navigator` على طول، كلها بتعدي من هنا.
-class AppNav {
-  const AppNav._();
+abstract final class AppNav {
+  static const List<WNavItem> clientTabs = <WNavItem>[
+    WNavItem(
+      label: 'الرئيسية',
+      route: AppRoutes.clientHome,
+      icon: 'home',
+    ),
+    WNavItem(
+      label: 'طلباتي',
+      route: AppRoutes.clientOrders,
+      icon: 'orders',
+    ),
+    WNavItem(
+      label: 'الإشعارات',
+      route: AppRoutes.clientNotifications,
+      icon: 'bell',
+    ),
+    WNavItem(
+      label: 'حسابي',
+      route: AppRoutes.clientAccount,
+      icon: 'user',
+    ),
+  ];
 
-  static void go(BuildContext context, String route) {
-    GoRouter.of(context).go(route);
+  static const List<WNavItem> captainTabs = <WNavItem>[
+    WNavItem(
+      label: 'الرئيسية',
+      route: AppRoutes.captainHome,
+      icon: 'home',
+    ),
+    WNavItem(
+      label: 'عروضي',
+      route: AppRoutes.captainOffers,
+      icon: 'offers',
+    ),
+    WNavItem(
+      label: 'رحلاتي',
+      route: AppRoutes.captainTrips,
+      icon: 'trips',
+    ),
+    WNavItem(
+      label: 'حسابي',
+      route: AppRoutes.captainAccount,
+      icon: 'user',
+    ),
+  ];
+
+  static Future<T?> push<T>(
+    BuildContext context,
+    String routeName, {
+    Object? arguments,
+  }) {
+    return context.push<T>(routeName, extra: arguments);
   }
 
-  static void push(BuildContext context, String route) {
-    GoRouter.of(context).push(route);
+  static void go(
+    BuildContext context,
+    String routeName, {
+    Object? arguments,
+  }) {
+    context.go(routeName, extra: arguments);
   }
 
-  static void replace(BuildContext context, String route) {
-    GoRouter.of(context).pushReplacement(route);
+  static String _fallbackRouteFor(BuildContext context) {
+    final String location = GoRouterState.of(context).matchedLocation;
+    if (location.startsWith('/captain')) {
+      return AppRoutes.captainHome;
+    }
+    if (location.startsWith('/client')) {
+      return AppRoutes.clientHome;
+    }
+    return AppRoutes.accountType;
   }
 
-  /// يمسح كل الشاشات اللي ورا ويفتح [route] (بعد تسجيل الخروج مثلًا).
-  static void reset(BuildContext context, String route) {
-    GoRouter.of(context).go(route);
-  }
-
-  static void back(BuildContext context) {
-    final GoRouter router = GoRouter.of(context);
-    if (router.canPop()) {
-      router.pop();
+  static void back<T>(
+    BuildContext context, [
+    T? result,
+    String? fallbackRoute,
+  ]) {
+    if (context.canPop()) {
+      context.pop<T>(result);
+    } else {
+      context.go(fallbackRoute ?? _fallbackRouteFor(context));
     }
   }
 
-  /// تبويبات العميل.
-  static const List<WNavItem> clientTabs = <WNavItem>[
-    WNavItem(icon: 'home', label: 'الرئيسية', route: AppRoutes.clientHome),
-    WNavItem(icon: 'list', label: 'طلباتي', route: AppRoutes.clientOrders),
-    WNavItem(
-      icon: 'bell',
-      label: 'الإشعارات',
-      route: AppRoutes.clientNotifications,
-    ),
-    WNavItem(icon: 'user', label: 'حسابي', route: AppRoutes.clientAccount),
-  ];
+  static void replace(
+    BuildContext context,
+    String routeName, {
+    Object? arguments,
+  }) {
+    context.pushReplacement(routeName, extra: arguments);
+  }
 
-  /// تبويبات الكابتن.
-  static const List<WNavItem> captainTabs = <WNavItem>[
-    WNavItem(icon: 'home', label: 'الرئيسية', route: AppRoutes.captainHome),
-    WNavItem(icon: 'list', label: 'عروضي', route: AppRoutes.captainOffers),
-    WNavItem(icon: 'truck', label: 'رحلاتي', route: AppRoutes.captainTrips),
-    WNavItem(
-      icon: 'bell',
-      label: 'الإشعارات',
-      route: AppRoutes.captainNotifications,
-    ),
-  ];
+  static void replaceAll(
+    BuildContext context,
+    String routeName, {
+    Object? arguments,
+  }) {
+    context.go(routeName, extra: arguments);
+  }
+
+  static void reset(
+    BuildContext context,
+    String routeName, {
+    Object? arguments,
+  }) {
+    context.go(routeName, extra: arguments);
+  }
 }

@@ -20,10 +20,6 @@ import '../../shared/accept_draft.dart';
 import '../../shared/captain_avatar.dart';
 
 /// جسم شاشة «عروض الكباتن» (٢٫٥ · عميل).
-///
-/// بتعرض الطلب الحالي للعميل (`AppRepositories.requests.active()`) وتحته
-/// العروض اللي وصلت عليه. «قبول العرض» بيفتح ورقة التأكيد (٢٫٦) فوق الشاشة،
-/// وبعد التأكيد بنروح على تقييم الكابتن (٢٫٨).
 class OffersScreenContent extends StatefulWidget {
   const OffersScreenContent({super.key});
 
@@ -51,14 +47,12 @@ class _OffersScreenContentState extends State<OffersScreenContent> {
 
   bool get _isOpen => _request?.status == RequestStatus.open;
 
-  /// العروض اللي بتظهر: كلها لو الطلب لسه مفتوح، والمقبول بس بعد التأكيد.
   List<Offer> get _visibleOffers => _isOpen
       ? _offers
       : _offers
-            .where((Offer offer) => offer.status == OfferStatus.accepted)
-            .toList(growable: false);
+          .where((Offer offer) => offer.status == OfferStatus.accepted)
+          .toList(growable: false);
 
-  /// العرض الأقرب لمكان التحميل (أقل مسافة).
   String? get _nearestId {
     if (!_isOpen || _offers.isEmpty) return null;
     Offer nearest = _offers.first;
@@ -96,8 +90,6 @@ class _OffersScreenContentState extends State<OffersScreenContent> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('تم قبول العرض')));
-    // ملحوظة: في التطبيق الحقيقي التقييم بييجي بعد ما الرحلة تخلص. لحد ما
-    // شاشات متابعة الرحلة تتعمل، بنروح على التقييم على طول.
     AppNav.push(context, AppRoutes.clientRate);
   }
 
@@ -163,7 +155,6 @@ class _OffersScreenContentState extends State<OffersScreenContent> {
   }
 }
 
-/// كارت ملخص الطلب: نوعه ووقته، ومن فين لفين.
 class _TripSummaryCard extends StatelessWidget {
   const _TripSummaryCard({required this.request});
 
@@ -171,8 +162,7 @@ class _TripSummaryCard extends StatelessWidget {
 
   String get _when {
     final DateTime now = DateTime.now();
-    final bool today =
-        request.when.year == now.year &&
+    final bool today = request.when.year == now.year &&
         request.when.month == now.month &&
         request.when.day == now.day;
     final String day = today ? 'النهاردة' : shortDate(request.when);
@@ -224,7 +214,6 @@ class _TripSummaryCard extends StatelessWidget {
   }
 }
 
-/// سطر في خط الرحلة: نقطة + خط + اسم المكان.
 class _StopRow extends StatelessWidget {
   const _StopRow({required this.label, required this.last});
 
@@ -238,7 +227,6 @@ class _StopRow extends StatelessWidget {
       children: <Widget>[
         Column(
           children: <Widget>[
-            // نقطة التحميل مفرغة، ونقطة الوصول مليانة.
             Container(
               width: 12,
               height: 12,
@@ -267,7 +255,6 @@ class _StopRow extends StatelessWidget {
   }
 }
 
-/// «٣ عروض» + وسم «يوصل عروض جديدة».
 class _OffersHeader extends StatelessWidget {
   const _OffersHeader({required this.count, required this.open});
 
@@ -296,7 +283,6 @@ class _OffersHeader extends StatelessWidget {
   }
 }
 
-/// كارت عرض كابتن واحد.
 class _OfferCard extends StatelessWidget {
   const _OfferCard({
     required this.offer,
@@ -371,7 +357,6 @@ class _OfferCard extends StatelessWidget {
             runSpacing: 6,
             children: <Widget>[
               _Meta(icon: 'pin', text: '${km(offer.distanceKm)} من التحميل'),
-              // زمن الوصول للطلب الحالي بس (ملاحظة التصميم).
               if (request.kind == RequestKind.now)
                 _Meta(
                   icon: 'clock',
@@ -425,7 +410,6 @@ class _Meta extends StatelessWidget {
   }
 }
 
-/// صندوق السعر وزرار «قبول العرض» (أو «قيّم الكابتن» بعد القبول).
 class _PriceBox extends StatelessWidget {
   const _PriceBox({required this.offer, this.onAccept, this.onRate});
 
@@ -443,14 +427,14 @@ class _PriceBox extends StatelessWidget {
             onPressed: onAccept,
           )
         : onRate != null
-        ? WButton(
-            label: 'قيّم الكابتن',
-            kind: WButtonKind.action,
-            size: WButtonSize.small,
-            expand: false,
-            onPressed: onRate,
-          )
-        : null;
+            ? WButton(
+                label: 'قيّم الكابتن',
+                kind: WButtonKind.action,
+                size: WButtonSize.small,
+                expand: false,
+                onPressed: onRate,
+              )
+            : null;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),

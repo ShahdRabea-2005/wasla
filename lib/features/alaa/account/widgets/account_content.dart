@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../../../core/nav/app_nav.dart';
 import '../../../../core/router/app_routes.dart';
@@ -16,12 +17,6 @@ import '../../../../data/models/app_user.dart';
 import '../../../../data/models/rating.dart';
 import '../../../../data/repositories/app_repositories.dart';
 
-/// جسم شاشة «حسابي»: بطاقة العميل + صفوف تعديل البيانات وتقييماتي + تسجيل الخروج.
-///
-/// بيانات العميل بتقرأ من [AppRepositories.auth] بالجلسة الحالية (ومن غيرها
-/// الملف المحفوظ على الجهاز)، والتقييم من تقييمات الكباتن المحفوظة — لو مفيش
-/// تقييمات، السطر بيتخفى بدل ما نعرض رقم من عندنا. شاشات التعديل والتقييمات
-/// وتأكيد الخروج بتاعت بسنت، وبتفتح بالـ routes الموجودة.
 class AccountScreenContent extends StatefulWidget {
   const AccountScreenContent({super.key});
 
@@ -30,17 +25,19 @@ class AccountScreenContent extends StatefulWidget {
 }
 
 class _AccountScreenContentState extends State<AccountScreenContent> {
-  /// العميل اللي داخل دلوقتي (null يعني مفيش جلسة ولا ملف محفوظ).
-  AppUser? _user;
-
-  /// متوسط تقييمات العميل اللي كتبها الكباتن — null يعني مفيش تقييمات.
+  AppUser? _repoUser;
   double? _rating;
 
   @override
   void initState() {
     super.initState();
+    _loadRepoData();
+  }
+
+  void _loadRepoData() {
     final Object? account = AppRepositories.auth.currentAccount;
-    _user = account is AppUser ? account : AppRepositories.auth.clientProfile;
+    _repoUser =
+        account is AppUser ? account : AppRepositories.auth.clientProfile;
 
     final List<Rating> received =
         AppRepositories.ratings.forRole(RatingRole.captain);
@@ -50,13 +47,56 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
         (double sum, Rating rating) => sum + rating.stars,
       );
       _rating = total / received.length;
+    } else {
+      _rating = null;
     }
+  }
+
+  Future<void> _openRoute(String route) async {
+    await AppNav.push(context, route);
+    if (!mounted) return;
+    setState(_loadRepoData);
   }
 
   @override
   Widget build(BuildContext context) {
-    final AppUser? user = _user;
-    if (user == null) {
+    final Box? box =
+        Hive.isBoxOpen('client_box') ? Hive.box('client_box') : null;
+
+    if (box == null) {
+      return _buildBody(
+        name: _repoUser?.name ?? '',
+        phone: _repoUser?.phone ?? '',
+        hasUser: _repoUser != null,
+      );
+    }
+
+    return ValueListenableBuilder<Box>(
+      valueListenable: box.listenable(keys: const <String>['name', 'phone']),
+      builder: (BuildContext context, Box b, _) {
+        final String hiveName = ((b.get('name') as String?) ?? '').trim();
+        final String hivePhone = ((b.get('phone') as String?) ?? '').trim();
+
+        final String name =
+            hiveName.isNotEmpty ? hiveName : (_repoUser?.name ?? '');
+        final String phone =
+            hivePhone.isNotEmpty ? hivePhone : (_repoUser?.phone ?? '');
+
+        return _buildBody(
+          name: name,
+          phone: phone,
+          hasUser: _repoUser != null || name.isNotEmpty || phone.isNotEmpty,
+        );
+      },
+    );
+  }
+
+  Widget _buildBody({
+    required String name,
+    required String phone,
+    required bool hasUser,
+  }) {
+    if (!hasUser) {
       return const WEmptyState(
         icon: 'user',
         title: 'مفيش حساب مسجّل',
@@ -67,7 +107,7 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _buildProfileCard(user),
+        _buildProfileCard(name: name, phone: phone),
         const SizedBox(height: 16),
         _buildRowsCard(),
         const SizedBox(height: 24),
@@ -75,14 +115,16 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
           label: 'تسجيل الخروج',
           icon: 'logout',
           kind: WButtonKind.danger,
-          onPressed: () => AppNav.push(context, AppRoutes.clientLogout),
+          onPressed: () => _openRoute(AppRoutes.clientLogout),
         ),
       ],
     );
   }
 
-  /// بطاقة البروفايل: أفاتور بأول حرف من الاسم + الاسم + الموبايل + النوع والتقييم.
-  Widget _buildProfileCard(AppUser user) {
+  Widget _buildProfileCard({
+    required String name,
+    required String phone,
+  }) {
     return WCard(
       child: Row(
         children: <Widget>[
@@ -94,10 +136,10 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: user.name.isEmpty
+            child: name.isEmpty
                 ? const WaslaIcon('user', size: 24, color: AppColors.sky)
                 : Text(
-                    user.name.characters.first,
+                    name.characters.first,
                     style: AppText.hero,
                   ),
           ),
@@ -107,14 +149,14 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  user.name,
+                  name.isEmpty ? 'مستخدم' : name,
                   style: AppText.section,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  arPhone(user.phone),
+                  arPhone(phone),
                   style: AppText.rowSoft,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -142,7 +184,6 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
     );
   }
 
-  /// صفوف الحساب: تعديل البيانات وتقييماتي — شاشاتهم موجودة ومش متكررة هنا.
   Widget _buildRowsCard() {
     return WCard(
       padding: EdgeInsets.zero,
@@ -176,7 +217,7 @@ class _AccountScreenContentState extends State<AccountScreenContent> {
     required String route,
   }) {
     return InkWell(
-      onTap: () => AppNav.push(context, route),
+      onTap: () => _openRoute(route),
       child: Container(
         constraints: const BoxConstraints(minHeight: AppSizes.minTouch),
         padding: const EdgeInsets.symmetric(

@@ -101,7 +101,8 @@ class _SplashContentState extends State<SplashContent>
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSizes.pagePadding,
                 ),
-                child: _LoadingBar(loaded: _loaded, progress: _controller.value),
+                child:
+                    _LoadingBar(loaded: _loaded, progress: _controller.value),
               ),
               const SizedBox(height: 14),
               TextButton(
@@ -196,4 +197,3 @@ class _LoadingBar extends StatelessWidget {
     );
   }
 }
-

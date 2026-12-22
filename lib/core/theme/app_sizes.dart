@@ -62,4 +62,6 @@ class AppSizes {
   static const double r28 = 28;
   static const double r36 = 36;
   static const double pill = 99;
+
+  static double? get buttonHeight => null;
 }

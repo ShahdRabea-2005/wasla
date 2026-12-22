@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+
+import '../../../../core/router/app_routes.dart';
+import '../../../../data/repositories/app_repositories.dart';
 
 /// جسم شاشة «تأكيد تسجيل الخروج» · عميل
 class LogoutScreenContent extends StatelessWidget {
@@ -10,6 +15,30 @@ class LogoutScreenContent extends StatelessWidget {
 
   final VoidCallback? onConfirmLogout;
   final VoidCallback? onCancel;
+
+  Future<void> _defaultLogout(BuildContext context) async {
+    try {
+      await AppRepositories.auth.signOut();
+    } catch (_) {}
+
+    for (final String boxName in const <String>['captain_box', 'client_box']) {
+      if (Hive.isBoxOpen(boxName)) {
+        final Box<dynamic> box = Hive.box<dynamic>(boxName);
+        await box.deleteAll(<String>[
+          'name',
+          'captain_name',
+          'full_name',
+          'user_name',
+          'role',
+          'logged_in',
+          'pending_request',
+        ]);
+      }
+    }
+
+    if (!context.mounted) return;
+    context.go(AppRoutes.accountType);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,14 +119,7 @@ class LogoutScreenContent extends StatelessWidget {
                     Expanded(
                       child: FilledButton(
                         onPressed:
-                            onConfirmLogout ??
-                            () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('تم تسجيل الخروج'),
-                                ),
-                              );
-                            },
+                            onConfirmLogout ?? () => _defaultLogout(context),
                         style: FilledButton.styleFrom(
                           backgroundColor: colorScheme.error,
                           foregroundColor: colorScheme.onError,

@@ -40,12 +40,6 @@ import 'app_routes.dart';
 class AppRouter {
   const AppRouter._();
 
-  /// الراوتر اللي التطبيق بيشتغل بيه.
-  ///
-  /// ⚠️ إصلاح من زياد (بالتنسيق مع شهد): السطر ده كان متسيب على
-  /// `clientEdit` بالغلط في commit 5058578 فالتطبيق كان بيفتح على «تعديل
-  /// البيانات» بدل الشاشة الافتتاحية. رجّعناه للأساس: الافتتاحية `/` أول
-  /// ما التطبيق يفتح — زي ما الاختبارات والـ README متفقين.
   static final GoRouter router = createRouter();
 
   /// بنستخدمها في الاختبارات: كل شاشة تتفتح لوحدها.
@@ -65,18 +59,20 @@ class AppRouter {
         ),
         GoRoute(
           path: AppRoutes.login,
-          builder: (BuildContext context, GoRouterState state) =>
-              const LoginScreen(),
+          builder: (BuildContext context, GoRouterState state) {
+            final role = state.extra is String ? state.extra as String : null;
+            return LoginScreen(initialRole: role);
+          },
         ),
         GoRoute(
           path: AppRoutes.clientSignup,
           builder: (BuildContext context, GoRouterState state) =>
-              const ClientSignupScreen(),
+              ClientSignupScreen(),
         ),
         GoRoute(
           path: AppRoutes.captainSignup,
           builder: (BuildContext context, GoRouterState state) =>
-              const CaptainSignupScreen(),
+              CaptainSignupScreen(),
         ),
         GoRoute(
           path: AppRoutes.clientHome,
@@ -190,7 +186,7 @@ class AppRouter {
         ),
       ],
       errorBuilder: (BuildContext context, GoRouterState state) =>
-          const SplashScreen(),
+          const AccountTypeScreen(),
     );
   }
 }

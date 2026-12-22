@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../../../core/nav/app_nav.dart';
 import '../../../../core/router/app_routes.dart';
@@ -6,7 +7,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_sizes.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/arabic_numbers.dart';
-import '../../../../core/widgets/w_button.dart';
 import '../../../../core/widgets/w_field.dart';
 import '../../../../core/widgets/w_icon.dart';
 import '../../../../core/widgets/w_sheet.dart';
@@ -15,21 +15,14 @@ import '../../../../data/models/vehicle_type.dart';
 import '../../../../data/repositories/app_repositories.dart';
 import '../../shared/request_draft.dart';
 
-/// أسماء عرض لأنواع المركبات بنفس صياغة ملف التصميم (الصفحة ٤).
-///
-/// القيم نفسها من [VehicleType] زي ما هي — دي أسماء عرض بس، لأن أسماء الـ enum
-/// في `lib/data/` ('جامبو' و 'دبابة') مش نفس صياغة التصميم.
+/// أسماء عرض لأنواع المركبات بنفس صياغة ملف التصميم.
 const Map<VehicleType, String> _vehicleLabels = <VehicleType, String>{
   VehicleType.jumbo: 'جامبو نقل',
   VehicleType.dababa: 'عربية ربع نقل',
 };
 
-/// جسم شاشة «طلب نقل جديد»: نوع الطلب، نوع المركبة، مكان التحميل والوجهة
-/// (بيفتحوا الخريطة)، اليوم والساعة، وصف العفش، وزر «ابحث عن الطلب».
-///
-/// البيانات بتتخزن في [RequestDraft] (مسودة محلية لشاشات طاهر) ولما المستخدم
-/// يدوس «ابحث عن الطلب» بتتحول لـ [TransportRequest] وتتخزن عن طريق
-/// `AppRepositories.requests.add`، وبعدين بنفتح شاشة عروض الكباتن.
+/// جسم شاشة «طلب نقل جديد»: نوع الطلب، نوع المركبة، مكان التحميل والوجهة،
+/// اليوم والساعة، وصف العفش، وزر «ابعت الطلب» مع الحفظ في Repository وHive.
 class NewRequestScreenContent extends StatefulWidget {
   const NewRequestScreenContent({super.key});
 
@@ -41,14 +34,15 @@ class NewRequestScreenContent extends StatefulWidget {
 class _NewRequestScreenContentState extends State<NewRequestScreenContent> {
   final RequestDraft draft = RequestDraft.instance;
 
-  /// رسائل الأخطاء بعد أول محاولة بحث، عشان المستخدم يعرف ناقصه إيه.
+  /// رسائل الأخطاء بعد أول محاولة إرسال.
   bool _showErrors = false;
+
+  /// منع تكرار الإرسال أثناء الحفظ في Hive.
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
-    // أول ما الشاشة تفتح من جديد نبدأ مسودة نضيفة، وبنسمع للتغييرات اللي
-    // بتجي من شاشة الخريطة أو ورقة الساعة عشان نعرض القيم الجديدة.
     draft.reset();
     draft.addListener(_onDraftChanged);
   }
@@ -77,24 +71,93 @@ class _NewRequestScreenContentState extends State<NewRequestScreenContent> {
     showWSheet(context, (_) => const _DayPickerSheet());
   }
 
-  void _search() {
+  Future<void> _submitRequest() async {
+    if (_isSubmitting) return;
+
     setState(() => _showErrors = true);
     if (!draft.isComplete) return;
 
-    final String clientName = AppRepositories.auth.clientProfile?.name ?? '';
-    AppRepositories.requests.add(
-      TransportRequest(
-        id: 'r${DateTime.now().millisecondsSinceEpoch}',
+    setState(() => _isSubmitting = true);
+
+    try {
+      final Box<dynamic>? clientBox =
+          Hive.isBoxOpen('client_box') ? Hive.box<dynamic>('client_box') : null;
+      final Box<dynamic>? captainBox = Hive.isBoxOpen('captain_box')
+          ? Hive.box<dynamic>('captain_box')
+          : null;
+
+      final String hiveClientName =
+          ((clientBox?.get('name') as String?) ?? '').trim();
+      final String repoClientName =
+          (AppRepositories.auth.clientProfile?.name ?? '').trim();
+      final String clientName =
+          hiveClientName.isNotEmpty ? hiveClientName : repoClientName;
+
+      final String requestId = 'r${DateTime.now().millisecondsSinceEpoch}';
+      final String? note = draft.note.trim().isEmpty ? null : draft.note.trim();
+
+      final TransportRequest request = TransportRequest(
+        id: requestId,
         clientName: clientName,
         kind: draft.kind,
         vehicle: draft.vehicle,
         pickup: draft.pickup!,
         dropoff: draft.dropoff!,
         when: draft.when,
-        note: draft.note.trim().isEmpty ? null : draft.note.trim(),
-      ),
-    );
-    AppNav.push(context, AppRoutes.clientOffers);
+        note: note,
+      );
+
+      // 1) حفظ في الـ Repository عشان شاشات الكابتن والعروض تشوفه.
+      AppRepositories.requests.add(request);
+
+      // 2) مزامنة بيانات الطلب في Hive (client_box و captain_box).
+      final String dayLabel =
+          draft.kind == RequestKind.now ? 'النهاردة' : shortDate(draft.day);
+      final String timeLabel = '$dayLabel ${clock(draft.when)}';
+
+      final Map<String, dynamic> serializedRequest = <String, dynamic>{
+        'id': requestId,
+        'client_name': clientName,
+        'kind': draft.kind.name,
+        'vehicle': draft.vehicle.name,
+        'pickup': draft.pickup!.text,
+        'dropoff': draft.dropoff!.text,
+        'when': draft.when.toIso8601String(),
+        'time_label': timeLabel,
+        'note': note ?? '',
+        'status': 'open',
+      };
+
+      if (clientBox != null) {
+        await clientBox.put('active_request_id', requestId);
+        await clientBox.put('pickup', draft.pickup!.text);
+        await clientBox.put('dropoff', draft.dropoff!.text);
+        await clientBox.put('time_label', timeLabel);
+        await clientBox.put('active_orders_subtitle', 'طلب واحد شغال');
+      }
+
+      if (captainBox != null) {
+        final List<dynamic> existing = List<dynamic>.from(
+          (captainBox.get('requests') as List?) ?? const <dynamic>[],
+        );
+        existing.removeWhere(
+          (dynamic item) => item is Map && item['id'] == requestId,
+        );
+        existing.insert(0, serializedRequest);
+        await captainBox.put('requests', existing);
+        await captainBox.put('pending_request', serializedRequest);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال الطلب للكباتن')),
+      );
+      AppNav.push(context, AppRoutes.clientOffers);
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
@@ -124,8 +187,7 @@ class _NewRequestScreenContentState extends State<NewRequestScreenContent> {
                   onTap: () => draft.setVehicle(vehicle),
                 ),
               ),
-              if (vehicle != VehicleType.values.last)
-                const SizedBox(width: 10),
+              if (vehicle != VehicleType.values.last) const SizedBox(width: 10),
             ],
           ],
         ),
@@ -182,7 +244,33 @@ class _NewRequestScreenContentState extends State<NewRequestScreenContent> {
           onChanged: draft.setNote,
         ),
         const SizedBox(height: 24),
-        WButton(label: 'ابحث عن الطلب', icon: 'search', onPressed: _search),
+        SizedBox(
+          height: 52,
+          child: ElevatedButton.icon(
+            onPressed: _isSubmitting ? null : _submitRequest,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.sky,
+              foregroundColor: AppColors.navy,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSizes.r14),
+              ),
+            ),
+            icon: _isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.send_rounded),
+            label: Text(
+              _isSubmitting ? 'جاري إرسال الطلب...' : 'ابعت الطلب',
+              style: AppText.row.copyWith(
+                color: AppColors.navy,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -196,7 +284,6 @@ class _NewRequestScreenContentState extends State<NewRequestScreenContent> {
   String? get _timeError =>
       _showErrors && !draft.hasTime ? 'لازم تختار الساعة الأول' : null;
 
-  /// الطلب الحالي بيثبت على النهاردة زي ما التصميم محدد، والآجل بعرض اليوم المختار.
   String get _dayText {
     if (draft.kind == RequestKind.now) return 'النهاردة';
     return shortDate(draft.day);
@@ -215,8 +302,7 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// اختيار من اتنين (حالي / آجل) بنفس شكل تبويبات التطبيق: حاوية sand
-/// والمختار أبيض بحد.
+/// اختيار من اتنين (حالي / آجل).
 class _Segmented extends StatelessWidget {
   const _Segmented({
     required this.selected,
@@ -314,8 +400,7 @@ class _VehicleChip extends StatelessWidget {
   }
 }
 
-/// حقل اختيار (مش كتابة): نفس شكل [WField] بس بيتفتح بضغطة، لأن WField
-/// الحالي للإدخال النصي بس.
+/// حقل اختيار يفتح الخريطة أو الوقت أو التقويم.
 class _TapField extends StatelessWidget {
   const _TapField({
     required this.label,
@@ -388,8 +473,7 @@ class _TapField extends StatelessWidget {
   }
 }
 
-/// ورقة اختيار اليوم للطلب الآجل: تقويم شهري مبني من تواريخ [DateTime]
-/// بدون أي مكتبة خارجية، والأيام اللي فاتت مقفولة.
+/// ورقة اختيار اليوم للطلب الآجل.
 class _DayPickerSheet extends StatefulWidget {
   const _DayPickerSheet();
 
@@ -410,7 +494,6 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
     'جمعة',
   ];
 
-  /// أسماء الشهور للعرض (نفس أسماء `shortDate` في arabic_numbers).
   static const List<String> _monthNames = <String>[
     'يناير',
     'فبراير',
@@ -456,7 +539,7 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
   @override
   Widget build(BuildContext context) {
     final DateTime today = _today();
-    final int firstWeekday = (_month.weekday + 1) % 7; // السبت أول الأسبوع
+    final int firstWeekday = (_month.weekday + 1) % 7;
     final int daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
 
     return Column(
@@ -506,7 +589,9 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
             Row(
               children: <Widget>[
                 for (int col = 0; col < 7; col++)
-                  Expanded(child: _cell(row, col, firstWeekday, daysInMonth, today)),
+                  Expanded(
+                    child: _cell(row, col, firstWeekday, daysInMonth, today),
+                  ),
               ],
             ),
       ],
@@ -518,7 +603,6 @@ class _DayPickerSheetState extends State<_DayPickerSheet> {
     return index <= daysInMonth;
   }
 
-  /// خانة يوم واحد: بترجع مساحة فاضية لو الخانة مش يوم في الشهر ده.
   Widget _cell(
     int row,
     int col,

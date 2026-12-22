@@ -1,32 +1,49 @@
 import 'package:flutter/material.dart';
-
+import 'package:hive_flutter/hive_flutter.dart';
+import '../../../core/nav/app_nav.dart';
+import '../../../core/router/app_routes.dart';
 import '../../../core/widgets/w_screen.dart';
 import 'widgets/captain_signup_content.dart';
 
-/// ١٫١٠ — تسجيل كابتن · عميل
-/// المالك: ضحى · الفرع: feature/duha/captain_signup
-///
-/// المكوّنات المطلوبة من التصميم:
-/// - قسم البيانات الأساسية + Google
-/// - قسم التوثيق (إلزامي)
-/// - رفع صورة اللوحة
-///
-/// ملاحظات التصميم:
-/// - الرقم القومي ورقم الرخصة وموديل العربية وصورة اللوحة بتتراجع من الإدارة ومش بتظهر للعميل.
-///
-/// الشاشة دلوقتي placeholder: هيدر + حالة فاضية. جسمها في
-/// widgets/captain_signup_content.dart — ده ملفك إنت، غيّره براحتك.
 class CaptainSignupScreen extends StatelessWidget {
-  const CaptainSignupScreen({super.key});
+  const CaptainSignupScreen({super.key, this.onSubmitted});
+
+  final VoidCallback? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
-    return const WScreen(
-      title: 'تسجيل كابتن',
-      subtitle: '١٫١٠ · عميل',
-      showBack: true,
-      showBell: false,
-      child: CaptainSignupScreenContent(),
+    return Scaffold(
+      body: WScreen(
+        title: 'تسجيل كابتن',
+        scroll: false,
+        showBack: false,
+        child: CaptainSignupContent(
+          onSubmit: (CaptainSignupDraft draft) async {
+            if (Hive.isBoxOpen('captain_box')) {
+              await Hive.box('captain_box').putAll({
+                'name': draft.name,
+                'phone': draft.phone,
+                'address': draft.address,
+                'email': draft.email,
+                'national_id': draft.nationalId,
+                'role': 'captain',
+                'is_logged_in': true,
+                'is_verified': false,
+                'review_decision': 'pending',
+              });
+            }
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('تم إرسال البيانات للمراجعة')),
+            );
+            if (onSubmitted != null) {
+              onSubmitted!();
+            } else {
+              AppNav.replaceAll(context, AppRoutes.captainHome);
+            }
+          },
+        ),
+      ),
     );
   }
 }

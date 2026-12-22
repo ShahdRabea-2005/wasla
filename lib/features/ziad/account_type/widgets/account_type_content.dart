@@ -1,201 +1,210 @@
 import 'package:flutter/material.dart';
+import 'package:wasla/core/theme/app_colors.dart';
+import 'package:wasla/core/theme/app_sizes.dart';
+import 'package:wasla/core/theme/app_typography.dart';
 
-import '../../../../core/constants/app_constants.dart';
-import '../../../../core/nav/app_nav.dart';
-import '../../../../core/router/app_routes.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_sizes.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/w_button.dart';
-import '../../../../core/widgets/w_card.dart';
-import '../../../../core/widgets/w_icon.dart';
+class AccountTypeContent extends StatefulWidget {
+  const AccountTypeContent({
+    super.key,
+    this.initialRole,
+    this.onContinue,
+    this.onLoginTap,
+  });
 
-/// جسم شاشة «اختيار نوع الحساب»: الترحيب + بطاقتين اختيار (مستخدم / كابتن)
-/// + زر «متابعة» متعطل لحد ما يتاختر نوع + لينك «عندي حساب بالفعل» بيودي
-/// لشاشة تسجيل الدخول.
-///
-/// الاختيار بيتخزن في حالة الشاشة بس (setState) زي ما الـ README بيحدد:
-/// أول ما المستخدم يكمل التسجيل، شاشة التسجيل بتاخد النوع من الـ route
-/// نفسه (`/client-signup` أو `/captain-signup`).
-class AccountTypeScreenContent extends StatefulWidget {
-  const AccountTypeScreenContent({super.key});
+  /// 'client' أو 'captain'
+  final String? initialRole;
+  final ValueChanged<String>? onContinue;
+  final ValueChanged<String?>? onLoginTap;
 
   @override
-  State<AccountTypeScreenContent> createState() =>
-      _AccountTypeScreenContentState();
+  State<AccountTypeContent> createState() => _AccountTypeContentState();
 }
 
-class _AccountTypeScreenContentState extends State<AccountTypeScreenContent> {
-  /// null يعني لسه محدش اختار — وزر «متابعة» متعطل.
-  bool? _isCaptain;
-
-  void _select(bool isCaptain) {
-    setState(() => _isCaptain = isCaptain);
-  }
-
-  void _continue() {
-    if (_isCaptain == null) return;
-    AppNav.push(
-      context,
-      _isCaptain! ? AppRoutes.captainSignup : AppRoutes.clientSignup,
-    );
-  }
-
-  void _openLogin() {
-    AppNav.push(context, AppRoutes.login);
-  }
+class _AccountTypeContentState extends State<AccountTypeContent> {
+  late String? _selectedRole = widget.initialRole;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        const SizedBox(height: 8),
-        Center(child: _BrandMark()),
-        const SizedBox(height: 16),
-        const Text(
-          AppConstants.welcomeNew,
-          textAlign: TextAlign.center,
-          style: AppText.screenTitle,
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'اختار نوع الحساب اللي يناسبك عشان نكمّل مع بعض',
-          textAlign: TextAlign.center,
-          style: AppText.body,
-        ),
-        const SizedBox(height: 18),
-        _TypeCard(
-          selected: _isCaptain == false,
-          icon: 'user',
-          // التصميم بيسمّي البطاقة «مستخدم» (زي الـ PDF)، مش «عميل» —
-          // عكس صفوف الحسابات اللي بتستخدم AppConstants.clientRole.
-          title: 'مستخدم',
-          subtitle: 'بطلب نقل عفش ومتابعة الطلبات بتاعتي',
-          onTap: () => _select(false),
-        ),
-        const SizedBox(height: 12),
-        _TypeCard(
-          selected: _isCaptain == true,
-          icon: 'truck',
-          title: AppConstants.captainRole,
-          subtitle: 'بستقبل الطلبات وبقدّم عروض سعر',
-          onTap: () => _select(true),
-        ),
-        const SizedBox(height: 24),
-        WButton(
-          label: 'متابعة',
-          onPressed: _isCaptain == null ? null : _continue,
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: TextButton(
-            onPressed: _openLogin,
-            child: Text(
-              'عندي حساب بالفعل',
-              style: AppText.rowSoft.copyWith(
-                color: AppColors.sky,
-                decoration: TextDecoration.underline,
-                decorationColor: AppColors.sky,
+    final canContinue = _selectedRole != null;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSizes.cardPaddingH,
+            16,
+            AppSizes.cardPaddingH,
+            20,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'وصلة',
+                    style: AppText.screenTitle.copyWith(
+                      color: AppColors.navy,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.local_shipping_rounded,
+                    color: AppColors.navy,
+                    size: 34,
+                  ),
+                ],
               ),
-            ),
+              const SizedBox(height: 24),
+              Text(
+                'أهلاً بيك في وصلة',
+                textAlign: TextAlign.center,
+                style: AppText.screenTitle.copyWith(color: AppColors.navy),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'اختار نوع حسابك عشان نكمل.',
+                textAlign: TextAlign.center,
+                style: AppText.hint.copyWith(color: AppColors.muted),
+              ),
+              const SizedBox(height: 28),
+              Row(
+                children: [
+                  Expanded(
+                    child: _RoleCard(
+                      title: 'مستخدم',
+                      subtitle: 'عايز أنقل عفشي',
+                      icon: Icons.person_outline_rounded,
+                      selected: _selectedRole == 'client',
+                      onTap: () => setState(() => _selectedRole = 'client'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _RoleCard(
+                      title: 'كابتن',
+                      subtitle: 'معايا عربية نقل',
+                      icon: Icons.local_shipping_outlined,
+                      selected: _selectedRole == 'captain',
+                      onTap: () => setState(() => _selectedRole = 'captain'),
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: canContinue
+                      ? () => widget.onContinue?.call(_selectedRole!)
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.navy,
+                    foregroundColor: AppColors.white,
+                    disabledBackgroundColor: const Color(0xFFE2E8F0),
+                    disabledForegroundColor: AppColors.muted,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'متابعة',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => widget.onLoginTap?.call(_selectedRole),
+                child: Text(
+                  'عندي حساب بالفعل',
+                  style: AppText.label.copyWith(
+                    color: AppColors.navy,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// شعار صغير في أول الشاشة: أيقونة الشاحنة داخل دائرةSky.
-class _BrandMark extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 72,
-      height: 72,
-      decoration: const BoxDecoration(
-        color: AppColors.sky100,
-        shape: BoxShape.circle,
-      ),
-      child: const Center(
-        child: WaslaIcon('truck', size: 36, color: AppColors.sky),
       ),
     );
   }
 }
 
-/// بطاقة اختيار نوع الحساب: أيقونة + الاسم + وصف قصير.
-/// المحدد بيبقى بحدSky وخلفيةSky الفاتحة، والغير محدد أبيض بحد رمادي.
-class _TypeCard extends StatelessWidget {
-  const _TypeCard({
-    required this.selected,
-    required this.icon,
+class _RoleCard extends StatelessWidget {
+  const _RoleCard({
     required this.title,
     required this.subtitle,
+    required this.icon,
+    required this.selected,
     required this.onTap,
   });
 
-  final bool selected;
-  final String icon;
   final String title;
   final String subtitle;
+  final IconData icon;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return WCard(
-      onTap: onTap,
-      color: selected ? AppColors.sky100 : AppColors.white,
-      borderColor: selected ? AppColors.sky : AppColors.border,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSizes.cardPaddingH,
-        vertical: 14,
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: selected ? AppColors.white : AppColors.sky100,
-              shape: BoxShape.circle,
+    final borderColor = selected ? AppColors.sky : AppColors.hair;
+    final boxBg = selected ? const Color(0xFFE6F6FC) : const Color(0xFFF1F5F9);
+
+    return Material(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: borderColor,
+              width: selected ? 2 : 1,
             ),
-            child: Center(
-              child: WaslaIcon(
-                icon,
-                size: 24,
-                color: selected ? AppColors.sky : AppColors.muted,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0F0B192C),
+                blurRadius: 10,
+                offset: Offset(0, 4),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(title, style: AppText.row),
-                const SizedBox(height: 2),
-                Text(subtitle, style: AppText.body),
-              ],
-            ),
-          ),
-          // دائرة الاختيار: متعبّايةSky لو محددة، فاضية بحد رمادي لو لأ.
-          Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: selected ? AppColors.sky : Colors.transparent,
-              border: Border.all(
-                color: selected ? AppColors.sky : AppColors.border,
-                width: AppSizes.fieldBorder,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: boxBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: AppColors.navy, size: 28),
               ),
-            ),
-            child: selected
-                ? const Icon(Icons.check, size: 14, color: AppColors.white)
-                : null,
+              const SizedBox(height: 12),
+              Text(
+                title,
+                style: AppText.section.copyWith(color: AppColors.navy),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: AppText.hint.copyWith(color: AppColors.muted),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
